@@ -38,6 +38,6 @@ export function challengeProgress(titles: Title[], watched = new Set(titles.map(
     { label: "Passport to cinema", detail: "Watch films or series in five original languages.", count: languages.size, goal: 5 },
     { label: "Before the nineties", detail: "Watch three movies released before 1990.", count: unique.filter(title => title.kind === "movie" && title.date && title.date < "1990").length, goal: 3 },
     { label: "Start a new universe", detail: "Finish the essential films in one curated universe.",
-      count: universes.filter(universe => universe.entries.filter(entry => entry.essential).every(entry => watched.has(`movie:${entry.id}`))).length, goal: 1 },
+      count: universes.filter(universe => universe.entries.filter(entry => entry.essential).every(entry => watched.has(titleKey(entry)))).length, goal: 1 },
   ];
 }

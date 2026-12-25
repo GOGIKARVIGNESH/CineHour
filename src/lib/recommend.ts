@@ -33,6 +33,7 @@ export const filtersSchema = z.object({
   sort: z.enum(["popularity.desc", "vote_average.desc", "date.desc", "date.asc"]).optional(),
   page: bounded(1, 100), mode: z.enum(["trending", "upcoming", "classics", "gems", "roulette"]).optional(),
   unwatched: z.literal("1").optional(),
+  subscriptions: z.literal("1").optional(),
 });
 export type Filters = z.infer<typeof filtersSchema>;
 export type Query = Record<string, string | string[] | undefined>;
@@ -114,6 +115,8 @@ export function parseQuery(raw: string) {
     if (rating && Number(rating[1]) <= 10) filters.minRating = Number(rating[1]);
     if (/underrated|hidden gem|lesser[ -]known/.test(text)) filters.mode = "gems";
     if (/unwatched|haven't (?:seen|watched)|have not (?:seen|watched)/.test(text)) filters.unwatched = "1";
+    if (/my (?:streaming services|streaming subscriptions|subscriptions|platforms)/.test(text)) filters.subscriptions = "1";
+    if (/satisfying ending|happy ending|without spoilers/.test(text)) notes.push("The catalogue cannot reliably filter how a story ends.");
   }
   const recognized = Boolean(reference || exclusions.length || Object.values(filters).some(value => value !== undefined));
   return { filters, reference, exclusions, notes, recognized };
@@ -217,6 +220,7 @@ export function rankTitles(titles: Title[], filters: Filters, taste: Taste = {},
 
 export function effectiveFilters(parsed: Filters, explicit: Filters): Filters {
   const merged = { ...parsed, ...explicit };
+  if (explicit.kind === "all" && parsed.kind) merged.kind = parsed.kind;
   if (merged.mode === "gems") {
     merged.minVotes ??= 150;
     merged.minRating ??= 7;

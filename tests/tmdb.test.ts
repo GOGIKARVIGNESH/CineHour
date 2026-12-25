@@ -15,6 +15,14 @@ afterEach(() => {
 });
 
 describe("TMDB endpoint contracts with synthetic responses", () => {
+  it("deduplicates overlapping availability reads for the same title", async () => {
+    fetchMock.mockResolvedValue(Response.json({ results: { IN: { link: "https://www.themoviedb.org/movie/12/watch?locale=IN",
+      flatrate: [{ provider_id: 119, provider_name: "Prime Video" }] } } }));
+    const responses = await Promise.all([tmdb.availability("movie", 12), tmdb.availability("movie", 12)]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(responses[0].results.IN.flatrate?.[0].provider_id).toBe(119);
+    expect(responses[1]).toEqual(responses[0]);
+  });
   it("passes pagination, date, original language and provider constraints to Discover", async () => {
     fetchMock.mockResolvedValue(Response.json({ total_pages: 4, results: [{
       id: 12, title: "Fixture", original_language: "ta", release_date: "2014-01-15", genre_ids: [35], adult: false,

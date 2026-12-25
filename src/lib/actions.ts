@@ -137,6 +137,23 @@ export async function changeTitle(form: FormData) {
   returnTo(form, fallback, error ? "save-error" : undefined);
 }
 
+export async function setWatchlist(input: { id: number; kind: "movie" | "tv"; saved: boolean }) {
+  const parsed = z.object({ id: idSchema, kind: kindSchema, saved: z.boolean() }).safeParse(input);
+  if (!parsed.success) return { error: "This title couldn’t be saved." };
+  const db = await supabase();
+  const session = await db?.auth.getClaims();
+  const user_id = session?.data?.claims.sub;
+  if (!db || !user_id) return { error: "Sign in again to update your watchlist." };
+  const { kind, id: tmdb_id, saved } = parsed.data;
+  const { error } = await db.from("cinema_titles").upsert({ user_id, kind, tmdb_id, saved });
+  if (error) return { error: errorMessage };
+  revalidatePath("/");
+  revalidatePath("/library");
+  revalidatePath("/library/watchlist");
+  revalidatePath(kind === "movie" ? `/movie/${tmdb_id}` : `/series/${tmdb_id}`);
+  return { saved };
+}
+
 export async function saveRank(_: FormState, form: FormData): Promise<FormState> {
   const kind = kindSchema.safeParse(form.get("kind"));
   const result = z.array(idSchema).max(5).safeParse(form.getAll("title").filter(Boolean));

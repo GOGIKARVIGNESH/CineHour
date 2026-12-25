@@ -26,8 +26,9 @@ function sortTitles(items: Title[], filters: Filters) {
 
 export async function browse(filters: Filters) {
   const selected = effectiveFilters({}, filters);
+  if (selected.sort === "vote_average.desc") selected.minVotes ??= 100;
   const results = await Promise.allSettled(kinds(selected).map(kind =>
-    selected.mode === "trending" ? tmdb.trending(kind, selected.page) : tmdb.discover(kind, selected)));
+    selected.mode === "trending" && !selected.provider && !selected.monetization ? tmdb.trending(kind, selected.page) : tmdb.discover(kind, selected)));
   const hadError = results.some(result => result.status === "rejected");
   const allFailed = results.every(result => result.status === "rejected");
   const data = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
@@ -56,9 +57,15 @@ const withDetails = async (titles: Title[], credits = false) => {
 export async function recommendations(explicit: Filters, taste: Taste = {}) {
   const parsed = parseQuery(explicit.q ?? "");
   const filters = effectiveFilters(parsed.filters, { ...(taste.region && { region: taste.region }), ...explicit });
+  const subscriptionIds = filters.subscriptions ? taste.providers ?? [] : [];
+  if (filters.subscriptions && !subscriptionIds.length) {
+    parsed.notes.push("Save streaming services in your profile or choose a specific provider in the filters.");
+    return { ranked: [], filters, parsed, hadError: false, allFailed: false, pages: 1 };
+  }
   if (filters.unwatched && !taste.watched?.length && !taste.feedback) parsed.notes.push("Watched-title filtering uses viewing history and feedback saved to your account.");
+  if (filters.subscriptions) filters.monetization ??= "flatrate";
   const moodGenres = moods.filter(mood => filters.mood?.includes(mood.key)).flatMap(mood => mood.genres);
-  const allTasks = kinds(filters).map(kind => tmdb.discover(kind, filters, moodGenres));
+  const allTasks = kinds(filters).map(kind => tmdb.discover(kind, filters, moodGenres, [], subscriptionIds));
   const initial = await Promise.allSettled(allTasks);
   const allFailed = initial.every(result => result.status === "rejected");
   const hadError = initial.some(result => result.status === "rejected");
@@ -119,15 +126,18 @@ export async function recommendations(explicit: Filters, taste: Taste = {}) {
   const providerMatched = new Set<string>();
   const preferredProviderMatched = new Set<string>();
   if (!allFailed && (filters.provider || filters.monetization || taste.providers?.length)) {
-    const results = await mapBatches(pool.slice(0, filters.provider ? 24 : 12), 8, async title => {
+    const results = await mapBatches(pool.slice(0, filters.provider || filters.subscriptions ? 24 : 12), 8, async title => {
       const availability = await tmdb.availability(title.kind, title.id);
       const region = availability.results[filters.region ?? "IN"];
       if (matchesProvider(region, filters)) providerMatched.add(titleKey(title));
-      if (taste.providers?.some(provider => matchesProvider(region, { provider }))) preferredProviderMatched.add(titleKey(title));
+      if (taste.providers?.some(provider => matchesProvider(region, { provider, monetization: filters.subscriptions ? filters.monetization : "flatrate" }))) {
+        preferredProviderMatched.add(titleKey(title));
+      }
     });
     if (results.some(result => result.status === "rejected")) parsed.notes.push("Some provider details could not be verified.");
   }
-  const ranked = rankTitles(pool.filter(title => !filters.monetization || providerMatched.has(titleKey(title))), filters, taste, {
+  const ranked = rankTitles(pool.filter(title => (!filters.monetization || providerMatched.has(titleKey(title)))
+    && (!filters.subscriptions || preferredProviderMatched.has(titleKey(title)))), filters, taste, {
     exclusions: parsed.exclusions, related: relatedKeys, reference: referenceName, providerMatched, preferredProviderMatched,
   });
   return { ranked, filters, parsed, hadError, allFailed, pages };

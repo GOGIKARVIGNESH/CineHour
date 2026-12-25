@@ -1,11 +1,9 @@
-# CineHour delivery plan
+# CineHour 2.0 delivery plan
 
-1. Build the Next.js foundation, editorial home, responsive navigation and theme system.
-2. Implement live catalogue, search, title pages and rule-based discovery. Use labeled editorial content when TMDB is unavailable.
-3. Create and verify the database migration, account flows and personal-library routes. Exercise owner isolation in local PostgreSQL.
-4. Connect franchise exploration, Watch Together, viewing statistics, alerts and PWA behavior.
-5. Run the production build, exercise guest routes in Chrome and inspect both themes and the responsive layouts.
-6. Apply the migration to the hosted CineHour project, configure authentication email and verify accounts end to end.
-7. Verify the deployed Vercel domain against TMDB and Supabase before making it public.
+1. Retest live integrations and the applied Supabase schema. Record independent evidence for public database access and TMDB transport.
+2. Redesign the finder, catalogue, title and provider panels, cinematic universes, profile and library in the existing Next.js app.
+3. Exercise guest discovery, navigation restoration, streaming recovery fixtures, mobile filters, accessibility and offline behavior using the production build.
+4. Use a verified disposable account to exercise hosted authentication, persistence and synchronization. Validate public email delivery with a configured sender.
+5. With approval, verify live TMDB and Supabase workflows from a Vercel preview before any public release.
 
 The current requirement-level evidence and external dependencies are in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).

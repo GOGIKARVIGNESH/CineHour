@@ -1,5 +1,4 @@
 import "server-only";
-import { cache } from "react";
 import { z } from "zod";
 import { titleKey, type Kind, type Title } from "./catalogue";
 import { tvGenre, type Filters } from "./recommend";
@@ -60,7 +59,9 @@ export class CatalogueError extends Error {
 }
 
 let retryAfter = 0;
-const fetchTmdb = cache(async (endpoint: string, search: string, ttl: number): Promise<unknown> => {
+const pendingRequests = new Map<string, Promise<unknown>>();
+
+async function fetchTmdb(endpoint: string, search: string, ttl: number): Promise<unknown> {
   const token = process.env.TMDB_READ_ACCESS_TOKEN?.trim();
   if (!token) throw new CatalogueError("configuration");
   if (Date.now() < retryAfter) throw new CatalogueError("unavailable");
@@ -90,13 +91,21 @@ const fetchTmdb = cache(async (endpoint: string, search: string, ttl: number): P
     throw new CatalogueError("unavailable");
   }
   throw new CatalogueError("unavailable");
-});
+}
 
 async function request<T extends z.ZodType>(schema: T, endpoint: string, params: Record<string, string | number | undefined> = {}, ttl = 900): Promise<z.infer<T>> {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value !== undefined) search.set(key, String(value));
   search.sort();
-  const result = schema.safeParse(await fetchTmdb(endpoint, search.toString(), ttl));
+  const query = search.toString();
+  const key = `${ttl}:${endpoint}?${query}`;
+  let pending = pendingRequests.get(key);
+  if (!pending) {
+    if (pendingRequests.size >= 128) throw new CatalogueError("unavailable");
+    pending = fetchTmdb(endpoint, query, ttl).finally(() => pendingRequests.delete(key));
+    pendingRequests.set(key, pending);
+  }
+  const result = schema.safeParse(await pending);
   if (!result.success) throw new CatalogueError("unavailable");
   return result.data;
 }
@@ -125,7 +134,7 @@ export const tmdb = {
     const data = await request(resultList, `/trending/${kind}/week`, { page }, 1800);
     return { titles: titles(data, kind === "all" ? undefined : kind), pages: data.total_pages ?? 1 };
   },
-  async discover(kind: Kind, filters: Filters, moodGenres: number[] = [], people: number[] = []) {
+  async discover(kind: Kind, filters: Filters, moodGenres: number[] = [], people: number[] = [], subscriptionIds: number[] = []) {
     const today = new Date().toISOString().slice(0, 10);
     const release = kind === "movie" ? "primary_release_date" : "first_air_date";
     const sort = filters.sort?.startsWith("date.") ? `${release}.${filters.sort.slice(5)}` : filters.sort ?? (filters.mode === "upcoming" ? `${release}.asc` : "popularity.desc");
@@ -142,8 +151,9 @@ export const tmdb = {
       [`${release}.gte`]: filters.mode === "upcoming" ? (from && from > today ? from : today) : from || undefined,
       [`${release}.lte`]: to || (filters.mode === "upcoming" ? new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10) : undefined),
       "with_runtime.gte": filters.minRuntime, "with_runtime.lte": filters.maxRuntime,
-      with_watch_providers: filters.provider, watch_region: filters.provider || filters.monetization ? filters.region ?? "IN" : undefined,
-      with_watch_monetization_types: filters.monetization,
+      with_watch_providers: filters.provider ?? (subscriptionIds.length ? subscriptionIds.join("|") : undefined),
+      watch_region: filters.provider || filters.monetization || subscriptionIds.length ? filters.region ?? "IN" : undefined,
+      with_watch_monetization_types: filters.monetization ?? (subscriptionIds.length ? "flatrate" : undefined),
       with_people: kind === "movie" && people.length ? people.join("|") : undefined,
     });
     return { titles: titles(data, kind), pages: data.total_pages ?? 1 };
@@ -157,14 +167,14 @@ export const tmdb = {
   },
   title: (kind: Kind, id: number) => request(item, `/${kind}/${id}`, {}, 86400).then(data => normalize(data, kind)),
   details: (kind: Kind, id: number) => request(titleDetails, `/${kind}/${id}`, {
-    append_to_response: `credits,videos,images,recommendations,similar,watch/providers,${kind === "movie" ? "release_dates" : "content_ratings"}`,
+    append_to_response: `credits,videos,images,recommendations,similar,${kind === "movie" ? "release_dates" : "content_ratings"}`,
     include_image_language: "en,null", include_video_language: "en,null",
   }, 10800),
   async related(kind: Kind, id: number) {
     const settled = await Promise.allSettled(["recommendations", "similar"].map(path => request(resultList, `/${kind}/${id}/${path}`, {}, 10800)));
     return [...new Map(settled.flatMap(result => result.status === "fulfilled" ? titles(result.value, kind).map(title => [titleKey(title), title] as const) : [])).values()];
   },
-  availability: (kind: Kind, id: number) => request(z.object({ results: z.record(z.string(), providerRegion) }), `/${kind}/${id}/watch/providers`, {}, 10800),
+  availability: (kind: Kind, id: number) => request(z.object({ results: z.record(z.string(), providerRegion) }), `/${kind}/${id}/watch/providers`, {}, 3600),
   season: (id: number, season: number) => request(z.object({ name: z.string(), overview: z.string(), episodes: z.array(episode) }), `/tv/${id}/season/${season}`, {}, 10800),
   episode: (id: number, season: number, number: number) => request(episode, `/tv/${id}/season/${season}/episode/${number}`, {}, 10800),
   person: (id: number) => request(personDetails, `/person/${id}`, { append_to_response: "combined_credits" }, 10800),
@@ -177,6 +187,7 @@ export const tmdb = {
   countries: () => request(z.array(z.object({ iso_3166_1: z.string(), english_name: z.string() })), "/configuration/countries", {}, 86400),
   genres: (kind: Kind) => request(z.object({ genres: z.array(z.object({ id: z.number(), name: z.string() })) }), `/genre/${kind}/list`, {}, 86400),
   providers: (kind: Kind, region: string) => request(z.object({ results: z.array(provider) }), `/watch/providers/${kind}`, { watch_region: region }, 86400),
+  watchRegions: () => request(z.object({ results: z.array(z.object({ iso_3166_1: z.string(), english_name: z.string() })) }), "/watch/providers/regions", {}, 86400),
   configuration: () => request(z.object({ images: z.object({ secure_base_url: z.string() }) }), "/configuration", {}, 86400),
 };
 

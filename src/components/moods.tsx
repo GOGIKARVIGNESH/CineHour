@@ -1,23 +1,18 @@
 import Link from "next/link";
-import { ArrowRight, Brain, Coffee, Compass, Eye, Flame, Heart, Leaf, Moon, Shuffle, Smile, Sparkles, Sun, Video, Waves, Zap } from "lucide-react";
+import Form from "next/form";
+import { ArrowRight } from "lucide-react";
 import { moods } from "@/lib/recommend";
 
-const icons = { sun: Sun, smile: Smile, waves: Waves, zap: Zap, heart: Heart, brain: Brain, coffee: Coffee, moon: Moon, tape: Video,
-  eye: Eye, flame: Flame, compass: Compass, leaf: Leaf, shuffle: Shuffle } as const;
-export function MoodIcon({ name, size = 22 }: { name: string; size?: number }) {
-  const Icon = icons[name as keyof typeof icons] ?? Sparkles;
-  return <Icon size={size} strokeWidth={1.65} aria-hidden="true"/>;
-}
-
 export function MoodPreview() {
-  return <section className="mood-preview content-section" aria-labelledby="mood-heading">
-    <div className="section-head">
-      <div><p className="kicker"><span/> Find your next watch</p><h2 id="mood-heading">Tonight, I’m in the mood for...</h2></div>
-      <Link href="/discover" className="text-link">All moods <ArrowRight size={17}/></Link>
-    </div>
-    <div className="mood-grid">{[...moods.slice(0, 6), moods[moods.length - 1]].map(mood =>
-      <Link key={mood.key} href={mood.key === "surprise" ? "/discover?mode=roulette" : `/discover?mood=${mood.key}`} className={`mood-tile mood-${mood.key}`}>
-        <MoodIcon name={mood.icon} /><span>{mood.short}</span>
-      </Link>)}</div>
+  return <section className="home-finder" aria-labelledby="mood-heading">
+    <h1 id="mood-heading">Every mood<br className="finder-break"/> has a movie.</h1>
+    <p>Find a film or series that fits tonight.</p>
+    <Form className="quick-discover" action="/discover#results">
+      <label htmlFor="home-discovery-input">What would you love to watch?</label>
+      <div><input id="home-discovery-input" name="q" maxLength={180} required placeholder="A short comedy series"/><button type="submit" className="button primary" aria-label="Find films and series"><ArrowRight size={18}/></button></div>
+    </Form>
+    <nav className="mood-links" aria-label="Mood shortcuts">{[...moods.slice(0, 6), moods[moods.length - 1]].map(mood =>
+      <Link key={mood.key} href={mood.key === "surprise" ? "/discover?mode=roulette#results" : `/discover?mood=${mood.key}#results`}>{mood.short}</Link>)}</nav>
+    <Link href="/discover" className="text-link">All moods and filters <ArrowRight size={15}/></Link>
   </section>;
 }

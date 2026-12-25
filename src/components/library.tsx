@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, Empty, PageIntro, Pagination, Section } from "./cards";
+import { Empty, PageIntro, Pagination, Section } from "./cards";
 import { ActionForm, ConfirmButton } from "./forms";
 import { GuestLibrary } from "./guest";
+import { LibraryShelf } from "./library-shelf";
 import { changeDiary, saveCollection } from "@/lib/actions";
 import { genres, languageName, titleKey, titlePath, type Kind } from "@/lib/catalogue";
 import { hydrate, library, type Collection, type Diary } from "@/lib/library";
@@ -89,10 +90,15 @@ export async function Library({ tab, query }: { tab: LibraryView; query: Query }
     const watched = records.filter(item => item.watched_at && !recordedKeys.has(`${item.kind}:${item.tmdb_id}`));
     const allWatches = [...diary.map(item => ({ key: `${item.kind}:${item.tmdb_id}`, date: item.viewed_on as string })),
       ...watched.map(item => ({ key: `${item.kind}:${item.tmdb_id}`, date: item.watched_at!.slice(0, 10) }))].sort((a, b) => b.date.localeCompare(a.date));
-    const metadataTargets = [...new Map(allWatches.map(watch => {
+    const currentYear = new Date().getFullYear();
+    const year = /^\d{4}$/.test(String(query.year)) ? Number(query.year) : currentYear;
+    const requestedYear = query.coverage === "year";
+    const yearFirst = requestedYear ? [...allWatches.filter(watch => watch.date.startsWith(`${year}-`)),
+      ...allWatches.filter(watch => !watch.date.startsWith(`${year}-`))] : allWatches;
+    const metadataTargets = [...new Map(yearFirst.map(watch => {
       const [kind, tmdbId] = watch.key.split(":");
       return [watch.key, { kind: kind as Kind, tmdb_id: Number(tmdbId) }];
-    })).values()].slice(0, 30);
+    })).values()].slice(0, requestedYear ? 100 : 30);
     const titles = await hydrate(metadataTargets);
     const peopleNames = new Map<number, string>();
     if (tab === "stats" && metadataTargets.length) {
@@ -117,8 +123,6 @@ export async function Library({ tab, query }: { tab: LibraryView; query: Query }
         <Link className="text-link" href="/universes">Open franchise timelines</Link>
       </div>;
     } else {
-      const currentYear = new Date().getFullYear();
-      const year = /^\d{4}$/.test(String(query.year)) ? Number(query.year) : currentYear;
       const dna = viewingStats(allWatches, titles);
       const wrapped = viewingStats(allWatches, titles, year);
       content = dna.watched ? <div className="two-col">
@@ -130,8 +134,10 @@ export async function Library({ tab, query }: { tab: LibraryView; query: Query }
         <section className="panel stack"><h2>Cinema Wrapped</h2>
           <form className="buttons" action={path}><label className="field">Viewing year<select name="year" defaultValue={year}>
             {[...new Set([currentYear, year, ...allWatches.map(watch => Number(watch.date.slice(0, 4)))])].sort((a, b) => b - a).map(value => <option key={value}>{value}</option>)}
-          </select></label><button className="button secondary" type="submit">View year</button></form>
+          </select></label><button className="button secondary" type="submit">View year</button>
+            <button className="button secondary" type="submit" name="coverage" value="year">Load more title details</button></form>
           <p>{wrapped.watched} viewings · {wrapped.unique} different titles · {wrapped.countries} countries with known metadata</p>
+          <p className="muted">Genre and language totals cover {wrapped.known} of {wrapped.watched} recorded viewings. The expanded lookup prioritizes up to 100 titles from the selected year.</p>
           <p className="muted">{wrapped.minutes} movie minutes measured across {wrapped.measured} viewings.</p>
           <h3>Viewing activity</h3><Bars rows={wrapped.months}/>
           {wrapped.genres.length > 0 && <><h3>Top genres</h3><Bars rows={wrapped.genres}/></>}
@@ -172,11 +178,11 @@ export async function Library({ tab, query }: { tab: LibraryView; query: Query }
     const chosen = matching.slice(from, from + pageSize);
     const titles = await hydrate(chosen);
     content = chosen.length ? <Section title={views[tab]}>
-      <div className="poster-grid">{chosen.map(item => {
+      <LibraryShelf entries={chosen.flatMap(item => {
         const key = titleKey({ kind: item.kind, id: item.tmdb_id });
         const title = titles.get(key);
-        return title ? <Card key={key} title={title} reasons={tab === "radar" && item.release_date ? [`Release date saved as ${item.release_date}`] : undefined}/> : null;
-      })}</div><Pagination href={path} page={page} pages={Math.ceil(matching.length / pageSize)}/>
+        return title ? [{ title, rating: item.rating, reasons: tab === "radar" && item.release_date ? [`Release date saved as ${item.release_date}`] : undefined }] : [];
+      })}/><Pagination href={path} page={page} pages={Math.ceil(matching.length / pageSize)}/>
     </Section> : <Empty title={`No ${tab === "radar" ? "followed releases" : tab === "favourites" ? "favourites" : "saved titles"} yet`}
       href={tab === "radar" ? "/upcoming" : "/discover"} action={tab === "radar" ? "Open Upcoming Radar" : "Discover titles"}>Add a title from its detail page to see it here.</Empty>;
   }

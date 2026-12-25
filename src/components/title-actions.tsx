@@ -1,17 +1,18 @@
 import Link from "next/link";
-import { Bell, Bookmark, Check, Heart } from "lucide-react";
+import { Bell, Check, Heart } from "lucide-react";
 import { changeDiary, changeTitle, collectionItem } from "@/lib/actions";
 import { titlePath, type Title } from "@/lib/catalogue";
 import { library, type Collection } from "@/lib/library";
 import { feedbackChoices } from "@/lib/recommend";
 import { viewer } from "@/lib/supabase";
 import { GuestSave } from "./guest";
+import { WatchlistButton } from "./watchlist-button";
 
-export async function TitleActions({ title, status, returnTo }: { title: Title; status?: string; returnTo?: string }) {
+export async function TitleActions({ title, status, returnTo, guestShortcut = false }: { title: Title; status?: string; returnTo?: string; guestShortcut?: boolean }) {
   const user = await viewer();
   const path = returnTo ?? titlePath(title.kind, title.id);
   if (!user) return <div id="title-actions" className="panel stack">
-    <h2>Your library</h2><GuestSave kind={title.kind} id={title.id} name={title.name}/>
+    <h2>Your library</h2>{!guestShortcut && <GuestSave kind={title.kind} id={title.id} name={title.name}/>}
     <p className="muted">Guest watchlists stay on this device. <Link className="body-link" href={`/login?next=${encodeURIComponent(path)}`}>Sign in</Link> for favourites, episode progress, ratings and collections.</p>
   </div>;
   const account = await library();
@@ -22,7 +23,6 @@ export async function TitleActions({ title, status, returnTo }: { title: Title; 
   const fields = <><input type="hidden" name="kind" value={title.kind}/><input type="hidden" name="id" value={title.id}/><input type="hidden" name="returnTo" value={path + "#title-actions"}/></>;
   const upcoming = title.date && title.date >= new Date().toISOString().slice(0, 10);
   const toggles = [
-    { key: "saved", label: "Watchlist", active: current?.saved, Icon: Bookmark },
     { key: "favorite", label: "Favourite", active: current?.favorite, Icon: Heart },
     { key: "watched", label: "Watched", active: Boolean(current?.watched_at), Icon: Check },
     ...(upcoming || current?.followed_release ? [{ key: "followed_release", label: "Follow release", active: current?.followed_release, Icon: Bell }] : []),
@@ -30,7 +30,7 @@ export async function TitleActions({ title, status, returnTo }: { title: Title; 
   return <div id="title-actions" className="panel stack">
     <h2>Your library</h2>
     {status && <p className="notice" role="alert">The change couldn’t be saved. Try again.</p>}
-    <div className="buttons">{toggles.map(({ key, label, active, Icon }) => <form action={changeTitle} key={key}>
+    <div className="buttons"><WatchlistButton id={title.id} kind={title.kind} saved={Boolean(current?.saved)}/>{toggles.map(({ key, label, active, Icon }) => <form action={changeTitle} key={key}>
       {fields}<input type="hidden" name="operation" value={key}/><button className="button secondary" type="submit" name="value" value={String(!active)} aria-pressed={Boolean(active)}><Icon size={16}/>{label}</button>
     </form>)}</div>
     <details className="filter-sheet">

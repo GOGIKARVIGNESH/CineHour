@@ -1,10 +1,10 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 
-const source = await readFile(new URL("../src/lib/editorial.ts", import.meta.url), "utf8");
+const sources = await Promise.all(["editorial", "universe-art", "editorial-people"].map(file => readFile(new URL(`../src/lib/${file}.ts`, import.meta.url), "utf8")));
 const directory = new URL("../public/programme/", import.meta.url);
 const files = new Map();
-for (const match of source.matchAll(/(poster|backdrop): "\/([\w-]+\.jpg)"/g)) {
-  files.set(match[2], match[1] === "poster" ? "w500" : "w1280");
+for (const match of sources.join("\n").matchAll(/(poster|backdrop|image): "\/([\w-]+\.jpg)"/g)) {
+  files.set(match[2], match[1] === "backdrop" ? "w1280" : "w500");
 }
 await mkdir(directory, { recursive: true });
 const existing = new Set(await readdir(directory));

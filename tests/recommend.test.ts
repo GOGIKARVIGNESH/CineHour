@@ -17,6 +17,8 @@ describe("moods and structured discovery", () => {
     expect(parseQuery("Something light-hearted in Telugu under two hours").filters).toMatchObject({ language: "te", maxRuntime: 119, mood: ["uplifting"] });
     expect(parseQuery("A short comedy series").filters).toMatchObject({ kind: "tv", genre: 35, maxRuntime: 30 });
     expect(parseQuery("A feel-good movie available on Prime Video").filters).toMatchObject({ provider: 119, kind: "movie" });
+    expect(parseQuery("A thriller available on my streaming services").filters).toMatchObject({ subscriptions: "1", genre: 53 });
+    expect(effectiveFilters({ kind: "tv" }, { kind: "all" }).kind).toBe("tv");
     expect(parseQuery("A rated 8/10 French thriller from France in the 1990s").filters).toMatchObject({ minRating: 8, country: "FR", language: "fr", genre: 53, from: 1990, to: 1999 });
     expect(parseQuery("Something like Interstellar.").reference).toBe("Interstellar");
   });

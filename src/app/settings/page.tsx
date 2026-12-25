@@ -11,7 +11,7 @@ export default async function Settings() {
   const account = await library();
   return <div className="shell page-space stack-wide">
     <PageIntro title="Settings">Manage your profile, discovery preferences and privacy.</PageIntro>
-    {account?.unavailable && <p className="notice" role="status">Your account database is unavailable. Try again after the database setup is complete.</p>}
+    {account?.unavailable && <p className="notice" role="status">CineHour couldn’t load your account settings. Try again in a moment.</p>}
     {account && !account.unavailable && <div className="two-col"><ProfileForm profile={account.profile}/><PreferenceForm preferences={account.preferences}/></div>}
     <div className="buttons"><Link className="button secondary" href="/reset-password">Change password</Link>
       <form action={signOut}><button type="submit" className="button secondary">Sign out</button></form></div>

@@ -1,72 +1,80 @@
-# CineHour implementation status
+# CineHour 2.0 requirements audit
 
-CineHour runs as a local Next.js application. The migration has been exercised in a local PostgreSQL engine. The configured Supabase Auth settings endpoint responded successfully, while the hosted library endpoint returned HTTP 404. TMDB catalogue probes from this network timed out. TMDB artwork downloads succeeded. The local editorial programme carries a clear label and omits live availability claims.
+The original 50 requirements are preserved in [PRODUCT_SPEC.md](PRODUCT_SPEC.md). The overhaul brief is recorded in [PRODUCT_SPEC_2.0.md](PRODUCT_SPEC_2.0.md). The evidence below separates local browser tests, simulated data, and live hosted requests.
 
-**Status convention**
+## Live and hosted results
 
-**Tested** means the described working path was exercised locally. **Implemented** means code and UI exist with the listed verification outstanding. **In progress** identifies a working subset with scope still open. **Blocked** identifies a required hosted or live dependency.
+- The existing Supabase migration is applied. Email Auth settings and the three public Data API endpoints returned HTTP 200. All six private table endpoints rejected anonymous requests with HTTP 401 and PostgreSQL code `42501`. The probes read no rows and changed no records.
+- TMDB DNS returned IPv4 and IPv6 answers. Standard TLS connections using either address family timed out before an HTTP response, as did the authenticated Node requests. All 25 live endpoint probes timed out. The read token was loaded but could not be authenticated by TMDB from this network. The TMDB artwork CDN responded successfully.
+- Registration email delivery, hosted owner-to-owner isolation, account writes, and cross-session synchronization need a verified disposable account. Local PostgreSQL tests cover owner isolation. The hosted anonymous probes cover grants and reachability.
+- The Vercel preview and hosting-network probes require approval and a connected project. CineHour remains local.
+
+## Feature inventory
 
 | # | Requirement | Status | Evidence and remaining scope |
 |---:|---|---|---|
-| 1 | Worldwide movie and series library | Blocked | Typed live Discover and Trending endpoints and a labeled local programme. Validate the full catalogue from the hosting network. |
-| 2 | Universal search | Tested | Guest search, debounced suggestions and keyboard selection passed in the editorial path. Live personality results remain to be verified. |
-| 3 | Advanced filters and sorting | Tested | Filter parsing, catalogue form, language filters and runtime constraints exercised. Live provider and country matching remain to be verified. |
-| 4 | Indian regional cinema | Implemented | Dedicated language and India catalogue filters, with a small verified Indian film selection. Dub availability requires provider confirmation and is never inferred. |
-| 5 | Trending, popular, classic and upcoming | Blocked | Views and date rules are wired to TMDB. Classics have editorial coverage. Live trending, popularity and upcoming datasets remain unverified. |
-| 6 | Mood discovery | Tested | All 15 moods and the recommendation flow are implemented. Mood matching was exercised in Chrome. |
-| 7 | Recommendation questionnaire | Tested | Genre, language, country, time, platform, era and type are editable. Browser and unit tests cover representative selections. |
-| 8 | Natural-language discovery | Tested | Rule-based interpretation, constraints, examples and unsupported-query messaging. Runtime and reference parsing exercised. |
-| 9 | Personalized recommendations | Implemented | Uses saved languages, genres, countries, eras, industries, providers, ranked titles, followed people and feedback. Hosted account and live candidate checks pending. |
-| 10 | Recommendation explanations | Tested | Uses actual matching fields. Unit tests cover language, runtime and verified provider matching. |
-| 11 | Roulette and surprise | Tested | Random draw and redraw from eligible candidates. Chrome exercised guest roulette. |
-| 12 | Recommendation feedback | Tested | Permanent and temporary rejection, watched state and positive feedback affect ranking. Guest choices persist in the browser. Hosted persistence remains unverified. |
-| 13 | Watch Together | Tested | Shareable, URL-based group preferences for up to four viewers. Conflicting constraints are reported. Participant editing takes place through the shared form. |
-| 14 | Movie and TV detail pages | Tested | Verified editorial movie and series pages rendered in Chrome. Live detail payloads remain unverified. |
-| 15 | Spoiler-conscious plot summaries | Implemented | Public overviews and collapsed curated spoilers. TMDB overviews are displayed as provided for live titles. |
-| 16 | Credits, trailers, artwork and metadata | In progress | Live data adapters, safe trailer links, artwork and release fields. Local artwork and the Dune trailer destination are verified. Live production metadata coverage remains to be checked. |
-| 17 | Regional legal streaming | Blocked | Provider classification, regional selector, links and JustWatch attribution. Live availability needs a successful API probe. |
-| 18 | Seasons, episodes and watch progress | Tested | Chrome exercised the editorial season and episode routes. PostgreSQL isolation passed. Hosted episode progress remains unverified. |
-| 19 | Before You Watch | In progress | Curated franchise introductions and Dune prerequisite note. Other title-specific notes need curation. |
-| 20 | After You Watch | In progress | One sourced, spoiler-protected title explanation. Coverage remains limited to that entry. |
-| 21 | Similar and related titles | Blocked | TMDB related and similar endpoints and related-title UI. Live result verification pending. |
-| 22 | Cinematic universes | Tested | Eight initial continuity pages covering the requested franchises and separate DC continuities. Star Wars browsing was exercised. |
-| 23 | Release and chronological timelines | Tested | Release order for the curated selections. Official chronology for the selected Star Wars films. Other chronology requires verification. |
-| 24 | Franchise checklists and progress | Implemented | Essential and optional entries with progress tied to library watch state. Guest filtering was exercised. Hosted writes remain to be verified. |
-| 25 | Characters and cinema connections | In progress | Selected franchise connections and a shared-credit view for people. Character coverage is curated and limited. |
-| 26 | Cinema Time Machine | Implemented | Dedicated decade and year browsing with country and language filters. Live catalogue breadth remains unverified. |
-| 27 | Hidden Gems | Implemented | Rating, minimum vote count and maximum popularity constraints with editable defaults. Needs live candidates for end-to-end validation. |
-| 28 | Accounts and authentication | Blocked | Registration, login, logout, protected routes, callbacks, password reset and settings. Supabase Auth is reachable. Hosted signup and email delivery remain unverified. |
-| 29 | Ranked top-five movies and series | Implemented | Five editable ordered slots per format. Ranked choices persist in Postgres when the migration is applied. Hosted browser test is supplied. |
-| 30 | Saved interests | Implemented | Forms and RLS-protected storage for genres, languages, countries, industries, eras, universes and services. Hosted form persistence remains unverified. |
-| 31 | Follow personalities | Implemented | Follow controls and private following list. Hosted writes and live detail entry points remain unverified. |
-| 32 | Personality and filmography pages | Blocked | Live biography, credits, collaborations and upcoming titles. Verification needs a working TMDB connection. |
-| 33 | Personalized homepage | Implemented | Uses the account’s saved interests, related titles and recently saved or watched items. Hosted data path remains unverified. |
-| 34 | Movie DNA | Implemented | Data-driven charts with viewing metadata and saved preferences. Calculations are unit-tested. Hosted chart rendering remains unverified. |
-| 35 | Watchlists and favourites | Tested | Guest watchlist passed persistence and removal checks in Chrome. Authenticated watchlists, favourites and cross-device sync still need hosted verification. |
-| 36 | Watched history and diary | Implemented | Dated viewing entries with editing and deletion, plus watched status. Hosted browser verification remains. |
-| 37 | Custom collections | Implemented | Create, edit, delete, add, remove and publish. PostgreSQL tests verify guest visibility and owner-only changes. Hosted UI remains unverified. |
-| 38 | Ratings and reviews | Implemented | Private ratings and editable reviews. PostgreSQL isolation tested. Hosted UI remains unverified. |
-| 39 | Cinema Wrapped | Implemented | Real yearly viewings, genres, language, months and measured movie runtime. Viewing metadata is sampled from up to 30 titles. Personality counts depend on available credits. |
-| 40 | Challenges and franchise progress | Implemented | Computed from watched records. Progress calculation is unit-tested. Hosted account view remains unverified. |
-| 41 | Optional public profiles | Implemented | Private by default and opt-in display name and bio. PostgreSQL policy tested. Hosted public page remains unverified. |
-| 42 | Shareable recommendations and collections | Implemented | Stable discovery and group URLs plus UUID collection links. Public collection visibility is verified in the local database engine. |
-| 43 | Upcoming release radar | Blocked | Date-filtered live view and persistent following. Successful TMDB release data and hosted writes still need verification. |
-| 44 | In-app alerts | Implemented | Opt-in release and streaming checks initiated in the inbox. A live data source and hosted account are required to verify new alerts. Scheduled email and push delivery are outside this implementation. |
-| 45 | Guest browsing | Tested | Public navigation, search, discovery, non-account details and guest library exercised in Chrome. |
-| 46 | Responsive desktop and mobile | Tested | Home verified at 360, 390, 430, 768, 1024, 1440 and 1920 pixels. Mobile discovery and navigation tested. Hosted private views remain to be reviewed. |
-| 47 | Persisted light and dark themes | Tested | Theme switching and reload persistence passed in Chrome. |
-| 48 | Installable PWA | Tested | Manifest, icons and production service-worker offline fallback passed. Physical device installation remains to be verified. |
-| 49 | Cross-device account sync | Blocked | User-owned Supabase reads and writes with RLS. The hosted migration and two signed-in browser sessions are still required. |
-| 50 | Accessibility, performance, security and privacy | In progress | Automated accessibility checks passed on representative guest pages. Browser tests also verified security headers, keyboard flow and offline cache behavior. Hosted account and performance audits remain open. |
+| 1 | Worldwide movie and series library | Blocked | Typed TMDB endpoints and a distinctly labeled editorial catalogue. Global breadth needs a live hosting-network check. |
+| 2 | Universal search | Partially verified | Search, artwork suggestions, keyboard navigation, film and series filtering, and one sourced editorial personality are available. Global TMDB search timed out. |
+| 3 | Advanced filters and sorting | Partially verified | Responsive filters, active selections, top-rated view, sorting and pagination. Mobile uses a native modal. Live regional and provider filtering still needs verification. |
+| 4 | Indian regional cinema | Partially verified | Original-language and country routes include a sourced editorial selection. Live coverage of additional industries and sources of dubbed audio remain open. |
+| 5 | Trending, popular, classic and upcoming | Blocked | Catalogue views are wired. Local classics are browsable. Live trending, popular, top-rated and upcoming probes timed out. |
+| 6 | Mood discovery | Fully verified | Text controls, selection limit, homepage shortcuts, ranking and local result navigation. Live catalogue availability is tracked under requirement 1. |
+| 7 | Recommendation questionnaire | Partially verified | Optional format, genre, country, language, runtime, era, provider and watched filters. Provider coverage needs live data. |
+| 8 | Natural-language discovery | Partially verified | Supported phrases produce visible filters. Saved-service intent is parsed, and ending constraints are explicitly unsupported. Live reference and provider matching remain open. |
+| 9 | Personalized recommendations | Implemented but untested | Saved interest, favourites, viewing history, credits and subscriptions feed ranking. Requires hosted signed-in browser verification. |
+| 10 | Recommendation explanations | Partially verified | Local recommendations explain matching criteria. Tests cover real filter values and synthetic provider response handling. Live provider explanations remain open. |
+| 11 | Roulette and surprise discovery | Fully verified | Eligible picks, random redraw and rejection handling exercised locally. |
+| 12 | Recommendation feedback | Partially verified | Guest feedback and rejection rules are implemented locally. Signed-in persistence is pending a real account. |
+| 13 | Watch Together | Partially verified | Two viewers by default, two optional viewers, explicit filter conflicts and group recommendation links. Sharing passes preferences in the URL. Persistent participant sessions and real-time updates remain open. |
+| 14 | Movie and TV detail pages | Partially verified | Cinematic header, viewing actions, title context, restored browse position and editorial film and series data. Live appended metadata remains open. |
+| 15 | Spoiler-conscious plot summaries | Partially verified | Original editorial overviews and collapsible curated spoilers. Live titles use TMDB synopses where supplied. |
+| 16 | Credits, trailers, artwork and metadata | Partially verified | Verified poster and backdrop downloads, safe trailer links, and structured metadata clients. Live credits, stills and trailers are unverified. |
+| 17 | Regional legal streaming availability | Blocked | In-place region changes, supported-region discovery, distinct status states, provider groups, retry, and JustWatch attribution. Browser fixtures exercise recovery and grouped rendering. Movie and TV live provider probes timed out. |
+| 18 | Seasons, episodes and watch progress | Partially verified | Guest navigation through a sourced episode guide passed. Signed-in episode progress and the global TV catalogue need hosted checks. |
+| 19 | Before You Watch | Partially verified | Sourced notes for selected Dune, Star Wars, Marvel and DC films, plus verified franchise starting points. More titles need editorial coverage. |
+| 20 | After You Watch | Partially verified | A limited selection of sourced, collapsed explanations and sequel links. Broader coverage remains editorial work. |
+| 21 | Similar and related titles | Blocked | Live similar and recommendation endpoints are integrated. The live requests timed out. |
+| 22 | Cinematic universes | Fully verified | Eight artwork-led continuity collections with selected counts. Marvel phases and selected Star Wars series were added. The complete curated Star Wars selection has verified poster art and usable title links during the local API outage. |
+| 23 | Release and chronological timelines | Partially verified | Release ordering, essential and optional views, and sourced Star Wars chronology. Other story orders remain unavailable. |
+| 24 | Franchise checklists and progress | Partially verified | Progress is derived from the logged-in library. Guest ordering and scope filters are covered. Hosted watched updates need a disposable account. |
+| 25 | Characters and cinema connections | Partially verified | Selected sourced story connections and a shared-credit view. Broader credit verification needs live TMDB. |
+| 26 | Cinema Time Machine | Partially verified | Decade choices lead to actual filtered results. Global catalogue breadth needs live verification. |
+| 27 | Hidden Gems | Partially verified | Adjustable rating, vote and popularity thresholds, with confidence weighting. Live discovery candidates are unavailable locally. |
+| 28 | Accounts and authentication | Partially verified | Hosted Auth settings and public schema probes passed. Forms, callback and guest redirects exist. Actual email confirmation, sign-in, logout and reset remain open. |
+| 29 | Ranked top-five movies and series | Implemented but untested | Separate poster rankings and keyboard-friendly reorder controls. Hosted writes and reloading require a test account. |
+| 30 | Saved interests | Implemented but untested | Preferences and saved providers affect discovery. Verify persistence after sign-in. |
+| 31 | Follow personalities | Implemented but untested | Private following controls and account list. Hosted write verification remains open. |
+| 32 | Personality and filmography pages | Partially verified | Profile art, editorial biography and selected credits for Denis Villeneuve. Live filmographies, collaborators and upcoming work remain unverified. |
+| 33 | Personalized homepage | Implemented but untested | Signed-in picks and library history share the discovery engine. Hosted test account needed. |
+| 34 | Movie DNA | Partially verified | Real-data aggregations tested locally. The signed-in charts and completeness remain unverified. |
+| 35 | Watchlists and favourites | Partially verified | Guest save, refresh, search, removal and undo. Signed-in watchlists support optimistic changes. Hosted watchlist and favourites persistence need testing. |
+| 36 | Watched history and diary | Implemented but untested | Editable dated viewings and watched history. Hosted browser verification remains open. |
+| 37 | Custom collections | Partially verified | Create, edit, delete and publish controls. Local PostgreSQL isolates owners, and the hosted public endpoint is reachable. Authenticated browser verification remains open. |
+| 38 | Ratings and reviews | Partially verified | Editable private ratings and reviews. Local row isolation passed. Hosted writes remain open. |
+| 39 | Cinema Wrapped | Partially verified | Viewing totals use recorded events, with title metadata coverage disclosed. The selected-year lookup can prioritize up to 100 titles. Signed-in charts and older-record coverage remain open. |
+| 40 | Challenges and franchise progress | Partially verified | Tested progress calculations use distinct film and series keys and real watched records. Hosted views and writes remain open. |
+| 41 | Optional public profiles | Partially verified | Opt-in display name and bio. Local policy and hosted anonymous endpoint verified. Publishing from a signed-in browser remains open. |
+| 42 | Shareable recommendations and collections | Partially verified | URL-based discovery and group picks, copy link controls, and public collection routes. Hosted publication needs an authenticated run. |
+| 43 | Upcoming release radar | Blocked | Release dates and following depend on live TMDB and hosted account writes. The live probe timed out. |
+| 44 | In-app alerts | Implemented but untested | Saved notification preferences and manual refresh. Automated delivery needs separate infrastructure and release verification. |
+| 45 | Guest browsing | Fully verified | Public pages, discovery, navigation and on-device watchlist without account creation. |
+| 46 | Desktop and mobile layouts | Partially verified | Public browser flows and visual checks cover eight requested widths. Authenticated layouts require hosted account verification. |
+| 47 | Persisted light and dark themes | Fully verified | Both themes rendered and theme selection survived reload. |
+| 48 | Installable PWA | Partially verified | Manifest, assets and offline fallback are tested in production Chrome. Standalone installation on a physical device remains open. |
+| 49 | Cross-device account synchronization | Blocked | A two-browser-context test is available. No disposable verified account was configured. |
+| 50 | Accessibility, performance, security and privacy | Partially verified | Keyboard and accessibility checks, responsive review, anonymous grants, local RLS, request bounds and secret audit. Hosted end-to-end security and performance remain to be verified. |
 
-## Release evidence
+## Local release evidence
 
-- ESLint, TypeScript and the production build passed.
-- Vitest passed 15 tests, including recommendation logic, mocked TMDB contracts and local PostgreSQL permissions.
-- Playwright passed eight production browser tests. Two hosted account cases were skipped pending the migration and a disposable verified account. The guest audit exercised automated WCAG A and AA rules, theme persistence, guest watchlist, title and episode navigation, group filter conflicts, responsive layouts and offline fallback.
-- Eleven production screenshots were captured. The screenshot audit reported zero horizontal overflow, broken images or browser errors on those captures.
-- The configured TMDB credential was absent from the public and compiled client assets. Git ignores the original local environment file.
-- The source and deployment configuration are local. There is no verified public deployment URL.
-- Hosted validation requires applying [the migration](supabase/migrations/202612250001_cinehour.sql) and configuring Auth redirects and email. [Setup instructions](README.md#hosted-database-and-authentication)
-- The Chrome visual audit is under `artifacts/screenshots/`. Profile and library screenshots show the guest experience until the hosted account flow can be verified.
-- Watch Together uses URL state. Notifications are in-app and user-initiated. Provider information depends on JustWatch coverage by region and title.
+- ESLint, TypeScript and the production build passed. Vitest passed 16 tests covering ranking, mocked TMDB contracts and PostgreSQL RLS.
+- Playwright against the local production build passed 10 tests. Three signed-in tests were skipped because no verified disposable account was configured. Browser coverage includes guest watchlist undo, themed layouts, keyboard search, mobile filter focus, poster and timeline return links, simulated OTT recovery, and offline fallback.
+- Automated WCAG A and AA checks found no violations on the tested guest pages. Homepage overflow was checked at 360, 390, 430, 768, 1024, 1280, 1440 and 1920 px. The artwork, smaller heading scale and mobile controls were also reviewed in rendered screenshots.
+- The 23 captures in `artifacts/screenshots-2.0` showed no horizontal overflow, broken rendered images or browser script errors. The artwork timeline, two themes, mobile filter sheet and streaming states appear in `audit-contact-sheet.png`. Streaming fixtures are labeled in `audit.json`. Profile and library captures show guest state. Signed-in Movie DNA awaits a test account.
+- In the local Chrome run, desktop homepage first contentful paint was about 1.26 seconds on the first capture. A subsequent laptop capture recorded about 0.13 seconds in the same browser context. These are local rendering measurements with existing cached assets and an unavailable live catalogue.
+- The configured TMDB credential was absent from the compiled client bundles and public files. Git ignores `.env.local`. The hosted migration and its policies are unchanged.
+
+## Launch gates
+
+1. Configure a verified disposable account and provide its credentials through the local test environment. For public email signup and recovery, configure an authorized custom SMTP sender. [Supabase SMTP requirements](https://supabase.com/docs/guides/auth/auth-smtp)
+2. Approve and connect the Vercel preview. Verify access settings before sharing the preview URL. Set the preview callback origin and test from the hosting network. [Deployment instructions](README.md#vercel-preview-and-release)
+3. Run the hosted account workflows and live provider checks before announcing a release.

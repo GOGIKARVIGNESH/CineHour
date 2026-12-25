@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ActionForm, ShareButton } from "./forms";
+import { RankEditor } from "./rank-editor";
 import { PageIntro } from "./cards";
 import { authAction, saveProfile, savePreferences, saveRank } from "@/lib/actions";
-import { countries, genres, languages, providers, titleKey, type Kind, type Title } from "@/lib/catalogue";
+import { countries, genres, languages, providers, type Kind, type Title } from "@/lib/catalogue";
 import { universes } from "@/lib/universes";
 import type { Preferences, Profile } from "@/lib/library";
 
@@ -82,13 +83,10 @@ export function PreferenceForm({ preferences }: { preferences: Preferences }) {
 
 export function RankForm({ kind, ranks, titles }: { kind: Kind; ranks: number[]; titles: Title[] }) {
   const name = kind === "movie" ? "movies" : "series";
-  return <section className="panel stack"><h2>Top five {name}</h2>
+  return <section className="profile-shelf stack"><h2>Edit top five {name}</h2>
     {titles.length ? <ActionForm action={saveRank}>
       <input type="hidden" name="kind" value={kind}/>
-      {Array.from({ length: 5 }, (_, index) => <label key={index} className="field">Rank {index + 1}<select name="title" defaultValue={ranks[index] ?? ""}>
-        <option value="">Choose a title</option>
-        {titles.map(title => <option key={titleKey(title)} value={title.id}>{title.name}</option>)}
-      </select></label>)}
+      <RankEditor key={ranks.join(",")} ranks={ranks} titles={titles}/>
       <button type="submit" className="button primary">Save ranking</button>
     </ActionForm> : <p className="muted">Save or favourite a {kind === "movie" ? "movie" : "series"} to add it to your ranking.</p>}
   </section>;

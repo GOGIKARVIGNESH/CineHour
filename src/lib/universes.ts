@@ -1,6 +1,8 @@
-export type UniverseEntry = { id: number; name: string; year: number; essential: boolean; compactDate: string };
-const film = (id: number, name: string, date: string, essential = true): UniverseEntry =>
-  ({ id, name, year: Number(date.slice(0, 4)), essential, compactDate: date });
+import type { Kind } from "./catalogue";
+
+export type UniverseEntry = { id: number; kind: Kind; name: string; year: number; essential: boolean; compactDate: string };
+const film = (id: number, name: string, date: string, essential = true, kind: Kind = "movie"): UniverseEntry =>
+  ({ id, kind, name, year: Number(date.slice(0, 4)), essential, compactDate: date });
 export type Universe = {
   slug: string; name: string; range: string; summary: string; entries: UniverseEntry[];
   viewing?: string; source?: string; chronological?: number[]; connections?: string[];
@@ -50,11 +52,11 @@ export const universes: Universe[] = [
       film(320288, "Dark Phoenix", "2019-06-05", false),
     ], connections: ["Professor Xavier and Magneto connect the original trilogy and the prequel cast."],
   },
-  { slug: "star-wars", name: "Star Wars", range: "Skywalker Saga and two anthology films",
-    summary: "Explore the nine episodic films and two stand-alone stories set around the rise of the Empire.",
+  { slug: "star-wars", name: "Star Wars", range: "Skywalker Saga and selected stories",
+    summary: "Follow the nine Skywalker films and selected films and series from the Rebellion and New Republic.",
     viewing: "Start with A New Hope for the original release experience, or follow the official story order to start in the prequel era.",
     source: "https://www.starwars.com/news/star-wars-movies-and-series-guide",
-    chronological: [1893, 1894, 1895, 348350, 330459, 11, 1891, 1892, 140607, 181808, 181812],
+    chronological: [1893, 1894, 1895, 348350, 83867, 330459, 11, 1891, 1892, 82856, 140607, 181808, 181812],
     entries: [
       film(11, "Star Wars: A New Hope", "1977-05-25"), film(1891, "The Empire Strikes Back", "1980-05-20"),
       film(1892, "Return of the Jedi", "1983-05-25"), film(1893, "The Phantom Menace", "1999-05-19"),
@@ -62,6 +64,8 @@ export const universes: Universe[] = [
       film(140607, "The Force Awakens", "2015-12-15"), film(330459, "Rogue One", "2016-12-14", false),
       film(181808, "The Last Jedi", "2017-12-13"), film(348350, "Solo: A Star Wars Story", "2018-05-15", false),
       film(181812, "The Rise of Skywalker", "2019-12-18"),
+      film(82856, "The Mandalorian", "2019-11-12", false, "tv"),
+      film(83867, "Andor", "2022-09-21", false, "tv"),
     ], connections: ["Rogue One leads directly into the opening of A New Hope.", "Solo follows a younger Han and Chewbacca."],
   },
   { slug: "lcu", name: "Lokesh Cinematic Universe", range: "Tamil cinema · initial connected films",
@@ -96,3 +100,10 @@ export const universes: Universe[] = [
 ];
 
 export const getUniverse = (slug: string) => universes.find(universe => universe.slug === slug);
+
+export function universePhase(slug: string, entry: UniverseEntry) {
+  if (slug !== "mcu") return undefined;
+  if (entry.year <= 2012) return "Phase One";
+  if (entry.year <= 2015) return "Phase Two";
+  return "Phase Three";
+}

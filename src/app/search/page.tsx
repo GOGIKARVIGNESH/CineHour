@@ -19,7 +19,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <nav className="tabs" aria-label="Search categories">{[["multi", "All"], ["movie", "Movies"], ["tv", "Series"], ["person", "People"]].map(([key, label]) =>
         <Link key={key} href={`/search?${new URLSearchParams({ q: query, type: key })}`} aria-current={type === key ? "page" : undefined}>{label}</Link>)}</nav>
       {results.fallback && <p className="notice" role="status">Live search is unavailable. Showing matches from the editorial programme.</p>}
-      {results.titles.length > 0 && <Section title={`Titles matching “${query}”`}><div className="poster-grid">{results.titles.map(title => <Card key={titleKey(title)} title={title}/>)}</div></Section>}
+      {results.titles.length > 0 && <Section title={`Titles matching “${query}”`}><div className="poster-grid">{results.titles.map(title => <Card key={titleKey(title)} title={title} browsePath={`/search?${new URLSearchParams({ q: query, type, page: String(page) })}`}/>)}</div></Section>}
       {results.people.length > 0 && <Section title="People"><div className="poster-grid">{results.people.map(person => <PersonCard key={person.id} person={person}/>)}</div></Section>}
       {!results.people.length && !results.titles.length && <Empty title="No matches found">Try a different spelling, the original title or a person’s full name.</Empty>}
       <Pagination href="/search" page={page} pages={results.pages} extra={{ q: query, type }}/>

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Card, Empty, PageIntro, Pagination } from "./cards";
 import { FilterFields, FilterSheet, Select } from "./filters";
-import { countries, languages, titleKey } from "@/lib/catalogue";
+import { SearchBox } from "./chrome";
+import { countries, genres, languages, providers, titleKey } from "@/lib/catalogue";
 import { browse } from "@/lib/discovery";
-import { readFilters, type Filters, type Query } from "@/lib/recommend";
+import { queryString, readFilters, type Filters, type Query } from "@/lib/recommend";
 
 export const browsePages: Record<string, { title: string; description: string; fixed?: Filters }> = {
   movies: { title: "Movies", description: "Explore films across genres, decades and languages.", fixed: { kind: "movie" } },
@@ -19,15 +20,21 @@ export async function Browse({ route, query }: { route: string; query: Query }) 
   const supplied = readFilters(query);
   const filters: Filters = { ...supplied, ...page.fixed };
   if (route === "time-machine" && !filters.from && !filters.to) { filters.from = 1990; filters.to = 1999; }
-  if (route === "world" && typeof query.regionOfOrigin === "string" && !filters.country) {
-    const regionCountries: Record<string, string> = { india: "IN", eastern: "JP", european: "FR", latin: "MX" };
-    if (query.regionOfOrigin in regionCountries) filters.country = regionCountries[query.regionOfOrigin];
-  }
   const result = await browse(filters);
   const path = "/" + route;
   const activeFilters = Object.keys(supplied).some(key => !["page", "mode"].includes(key));
+  const active = [
+    filters.language && (languages[filters.language] ?? filters.language),
+    filters.country && (countries[filters.country] ?? filters.country),
+    filters.genre && genres[filters.genre],
+    filters.provider && (providers[filters.provider] ?? `Provider ${filters.provider}`),
+    filters.maxRuntime && `Up to ${filters.maxRuntime} min`,
+    (filters.from || filters.to) && [filters.from, filters.to].filter(Boolean).join("–"),
+  ].filter(Boolean);
   return <div className="shell page-space">
-    <PageIntro title={page.title}>{page.description}</PageIntro>
+    <div className="catalogue-heading"><PageIntro title={page.title}>{page.description}</PageIntro>
+      <SearchBox type={page.fixed?.kind === "all" ? undefined : page.fixed?.kind}/>
+    </div>
     {route === "world" && <div className="stack">
       <nav className="tabs" aria-label="Original language">{["te", "ta", "ml", "hi", "kn", "bn", "mr", "ko", "ja", "fr", "es", "en"].map(code =>
         <Link key={code} href={`/world?language=${code}`} aria-current={filters.language === code ? "page" : undefined}>{languages[code]}</Link>)}</nav>
@@ -38,7 +45,8 @@ export async function Browse({ route, query }: { route: string; query: Query }) 
       <Link key={decade} href={`/time-machine?from=${decade}&to=${decade + 9}`} aria-current={filters.from === decade ? "page" : undefined}>{decade}s</Link>)}</nav>}
     {["movies", "series"].includes(route) && <nav className="tabs" aria-label="Catalogue views">
       {[["", "Popular"], ["trending", "Trending"], ["classics", "Classics"], ["upcoming", "Upcoming"]].map(([mode, label]) =>
-        <Link key={label} href={mode ? `${path}?mode=${mode}` : path} aria-current={(filters.mode ?? "") === mode ? "page" : undefined}>{label}</Link>)}
+        <Link key={label} href={mode ? `${path}?mode=${mode}` : path} aria-current={(filters.mode ?? "") === mode && filters.sort !== "vote_average.desc" ? "page" : undefined}>{label}</Link>)}
+      <Link href={`${path}?sort=vote_average.desc`} aria-current={!filters.mode && filters.sort === "vote_average.desc" ? "page" : undefined}>Top rated</Link>
     </nav>}
     <div className="content-section">
       <FilterSheet open={activeFilters}><form action={path}>
@@ -49,11 +57,12 @@ export async function Browse({ route, query }: { route: string; query: Query }) 
           <button type="submit" className="button primary">Apply filters</button><Link className="button secondary" href={path}>Clear</Link>
         </div>
       </form></FilterSheet>
+      {active.length > 0 && <div className="chips active-filters" aria-label="Active filters">{active.map(value => <span className="chip" key={value}>{value}</span>)}</div>}
       {route === "hidden-gems" && <p className="muted"><small>Default criteria: rating of at least 7, at least 150 votes and a TMDB popularity score of 45 or lower.</small></p>}
       {(filters.maxRuntime || filters.minRuntime) && <p className="muted"><small>Series runtime refers to a typical episode. Titles with missing runtime are omitted.</small></p>}
       {result.hadError && <p className="notice" role="status">{result.allFailed ? "The live TMDB catalogue is unavailable. Results are limited to the editorial programme." : "Part of the TMDB catalogue could not be loaded."}</p>}
       <div className="content-section" aria-label="Catalogue results">{result.titles.length > 0 ?
-        <div className="poster-grid">{result.titles.map(title => <Card title={title} key={titleKey(title)}/>)}</div> :
+        <div className="poster-grid">{result.titles.map(title => <Card title={title} key={titleKey(title)} browsePath={path + queryString(supplied)}/>)}</div> :
         <Empty title="No titles match this view" href={path} action="Reset filters">Try a broader date range, a different genre or a lower minimum rating.</Empty>}</div>
       <Pagination href={path} filters={filters} page={filters.page ?? 1} pages={result.pages}/>
     </div>

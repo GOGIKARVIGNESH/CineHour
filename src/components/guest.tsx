@@ -33,33 +33,49 @@ function write(data: Local) {
 }
 function useGuest() { return decode(useSyncExternalStore(subscribe, snapshot, () => empty)); }
 
-export function GuestSave({ kind, id, name }: { kind: Kind; id: number; name: string }) {
+export function GuestSave({ kind, id, name, onArtwork = false, compact = false }: {
+  kind: Kind; id: number; name: string; onArtwork?: boolean; compact?: boolean;
+}) {
   const state = useGuest();
   const key = titleKey({ kind, id });
   const saved = state.saved.includes(key);
-  return <button type="button" aria-pressed={saved} className="button secondary" onClick={() => write({
+  return <button type="button" aria-pressed={saved} className={`button ${onArtwork ? "over-art" : "secondary"}`} onClick={() => write({
     ...state, saved: saved ? state.saved.filter(item => item !== key) : [key, ...state.saved].slice(0, 100),
     names: { ...Object.fromEntries(state.saved.filter(item => item !== key).slice(0, 99).flatMap(item => state.names?.[item] ? [[item, state.names[item]]] : [])), ...(!saved ? { [key]: name } : {}) },
-  })}>{saved ? <Check size={17}/> : <Bookmark size={17}/>} {saved ? "Saved on this device" : "Save to watchlist"}</button>;
+  })}>{saved ? <Check size={17}/> : <Bookmark size={17}/>} {saved ? compact ? "Saved" : "Saved on this device" : compact ? "Watchlist" : "Save to watchlist"}</button>;
 }
 
 export function GuestLibrary() {
   const state = useGuest();
+  const [query, setQuery] = useState("");
+  const [recentlyRemoved, remember] = useState<{ key: string; name?: string }>();
+  const matches = state.saved.filter(key => !query.trim() || state.names?.[key]?.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="panel stack"><h2>Watchlist on this device</h2>
-    {state.saved.length ? <ul className="row-list">{state.saved.map(key => {
+    {state.saved.length > 1 && <label className="field narrow">Find a saved title<input type="search" value={query} onChange={event => setQuery(event.target.value)}/></label>}
+    {recentlyRemoved && <div className="compact-row"><p role="status">Removed from watchlist.</p><button className="button secondary" type="button" onClick={() => {
+      const current = decode(snapshot());
+      write({ ...current, saved: [...new Set([recentlyRemoved.key, ...current.saved])].slice(0, 100),
+        names: { ...current.names, ...(recentlyRemoved.name ? { [recentlyRemoved.key]: recentlyRemoved.name } : {}) } });
+      remember(undefined);
+    }}>Undo</button></div>}
+    {matches.length ? <ul className="row-list">{matches.map(key => {
       const [kind, number] = key.split(":");
       if ((kind !== "movie" && kind !== "tv") || !/^\d+$/.test(number)) return null;
       return <li key={key} className="compact-row"><Link className="text-link" href={titlePath(kind, Number(number))}>{state.names?.[key] ?? `Title #${number}`}</Link>
         <button className="button secondary" type="button" onClick={() => {
-          const names = { ...state.names }; delete names[key];
+          const names = { ...state.names };
+          remember({ key, name: names[key] });
+          delete names[key];
           write({ ...state, names, saved: state.saved.filter(item => item !== key) });
         }}>Remove</button>
       </li>;
-    })}</ul> : <p className="muted">Save a film or series from its title page to start your watchlist.</p>}
+    })}</ul> : <p className="muted">{state.saved.length ? "No saved titles match that search." : "Save a film or series from its title page to start your watchlist."}</p>}
   </div>;
 }
 
-export function GuestResults({ entries, roulette, unwatched, initialIndex = 0 }: { entries: Ranked[]; roulette: boolean; unwatched: boolean; initialIndex?: number }) {
+export function GuestResults({ entries, roulette, unwatched, initialIndex = 0, browsePath }: {
+  entries: Ranked[]; roulette: boolean; unwatched: boolean; initialIndex?: number; browsePath?: string;
+}) {
   const state = useGuest();
   const [index, setIndex] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
@@ -83,7 +99,8 @@ export function GuestResults({ entries, roulette, unwatched, initialIndex = 0 }:
     })}><Shuffle size={16}/> Draw another title</button>}
     {!visible.length && <p className="notice">No picks remain after applying feedback saved on this device. Try different filters or clear the feedback.</p>}
     <div className="poster-grid">{visible.map(entry => <div className="stack" key={titleKey(entry.title)}>
-      <Card title={entry.title} reasons={entry.reasons}/>
+      <Card title={entry.title} reasons={entry.reasons} browsePath={browsePath}/>
+      <GuestSave kind={entry.title.kind} id={entry.title.id} name={entry.title.name}/>
       <label className="field">Your feedback<select value={state.feedback[titleKey(entry.title)]?.value ?? ""} onChange={event => {
         const key = titleKey(entry.title);
         const value = event.target.value as Feedback;

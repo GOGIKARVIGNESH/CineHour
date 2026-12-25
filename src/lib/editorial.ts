@@ -1,7 +1,15 @@
 import type { Kind, Title } from "./catalogue";
+import { timelineArt, universeArt } from "./universe-art";
+import { universes } from "./universes";
+
+type Editorial = Omit<Title, "kind" | "rating" | "votes" | "popularity"> & { kind?: Kind };
+function franchise(slug: string, data: Omit<Editorial, "id" | "poster" | "backdrop">): Editorial {
+  const art = universeArt[slug];
+  return { ...data, id: art.title, poster: art.poster, backdrop: art.backdrop };
+}
 
 // An editor-selected shelf used if the live catalogue cannot be reached. No live rating claims.
-const program = [
+const program: Editorial[] = [
   { id: 693134, name: "Dune: Part Two", date: "2024-02-27", genres: [878, 12], language: "en", countries: ["US"], runtime: 167,
     poster: "/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg", backdrop: "/uhUO7vQQKvCTfQWubOt5MAKokbL.jpg",
     overview: "On Arrakis, Paul Atreides joins the Fremen and faces a choice between the people he loves and the future he can see." },
@@ -9,7 +17,7 @@ const program = [
     poster: "/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg", backdrop: "/xJHokMbljvjADYdit5fK5VQsXEG.jpg",
     overview: "With Earth struggling to sustain life, a former pilot joins a mission beyond the solar system to look for a new home." },
   { id: 666277, name: "Past Lives", date: "2023-06-02", genres: [18, 10749], language: "en", countries: ["US"], runtime: 106,
-    poster: "/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg", backdrop: null,
+    poster: "/k3waqVXSnvCZWfJYNtdamTgTtTA.jpg", backdrop: "/7HR38hMBl23lf38MAN63y4pKsHz.jpg",
     overview: "Two childhood friends reconnect in New York and reflect on the paths their lives might have taken." },
   { id: 496243, name: "Parasite", date: "2019-05-30", genres: [35, 53, 18], language: "ko", countries: ["KR"], runtime: 133,
     poster: "/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg", backdrop: "/hiKmpZMGZsrkA3cdce8a7Dpos1j.jpg",
@@ -36,7 +44,7 @@ const program = [
     poster: "/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg", backdrop: "/fNG7i7RqMErkcqhohV2a6cV1Ehy.jpg",
     overview: "A programmer encounters a group that questions the nature of his world and offers him a way to see it differently." },
   { id: 100088, kind: "tv" as const, name: "The Last of Us", date: "2023-01-15", genres: [18, 10759, 10765], language: "en", countries: ["US"],
-    poster: "/uDgy6hyPd82kOHh6I95FLtLnj6p.jpg", backdrop: null,
+    poster: "/dmo6TYuuJgaYinXBPjrgG9mB5od.jpg", backdrop: "/lY2DhbA7Hy44fAKddr06UrXWWaQ.jpg",
     overview: "A smuggler escorts a teenager across a United States transformed by a fungal outbreak." },
   { id: 1396, kind: "tv" as const, name: "Breaking Bad", date: "2008-01-20", genres: [18, 80], language: "en", countries: ["US"],
     poster: "/ggFHVNu6YYI5L9pCfOacjizRGt.jpg", backdrop: "/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
@@ -59,14 +67,33 @@ const program = [
   { id: 438631, name: "Dune", date: "2021-09-15", genres: [878, 12], language: "en", countries: ["US"], runtime: 155,
     poster: "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg", backdrop: null,
     overview: "Paul Atreides travels with his family to the desert planet Arrakis, where rival powers compete for control of a vital resource." },
+  franchise("star-wars", { name: "Star Wars: A New Hope", date: "1977-05-25", genres: [12, 28, 878], language: "en", countries: ["US"], runtime: 121,
+    overview: "Luke Skywalker leaves home after a message hidden in a droid draws him into the Rebellion." }),
+  franchise("mcu", { name: "Avengers: Endgame", date: "2019-04-24", genres: [28, 12, 878], language: "en", countries: ["US"], runtime: 181,
+    overview: "The remaining Avengers regroup after the defeat in Infinity War and look for a way to change what happened." }),
+  franchise("dc-extended", { name: "Man of Steel", date: "2013-06-12", genres: [28, 12, 878], language: "en", countries: ["US", "GB"], runtime: 143,
+    overview: "Clark Kent searches for his origins and must decide how to use his powers when someone from his home world arrives on Earth." }),
+  franchise("dc-universe", { name: "Superman", date: "2025-07-09", genres: [28, 12, 878], language: "en", countries: ["US"],
+    overview: "Already working as both a reporter and a hero, Clark Kent faces a public reckoning and a challenge from Lex Luthor." }),
+  franchise("x-men", { name: "X-Men", date: "2000-07-13", genres: [28, 12, 878], language: "en", countries: ["US"],
+    overview: "Two newcomers find refuge with Professor Xavier as disagreements over the place of mutants in society escalate." }),
+  franchise("wizarding-world", { name: "Harry Potter and the Philosopher’s Stone", date: "2001-11-16", genres: [12, 14], language: "en", countries: ["GB", "US"],
+    overview: "Harry learns he is a wizard, makes his first friends at Hogwarts and discovers a mystery inside the school." }),
+  franchise("monsterverse", { name: "Godzilla x Kong: The New Empire", date: "2024-03-27", genres: [28, 12, 878], language: "en", countries: ["US"],
+    overview: "A discovery in the Hollow Earth draws Kong and Godzilla into the same fight and reveals more about the Titans." }),
 ];
 
 export const editorial: Title[] = program.map(title => ({
   ...title, kind: title.kind ?? "movie", rating: 0, votes: 0, popularity: 0,
 }));
 export const spotlight = editorial.slice(0, 3);
-export function editorialTitle(kind: Kind, id: number) {
-  return editorial.find(title => title.kind === kind && title.id === id);
+export function editorialTitle(kind: Kind, id: number): Title | undefined {
+  const programmed = editorial.find(title => title.kind === kind && title.id === id);
+  if (programmed) return programmed;
+  const entry = universes.flatMap(universe => universe.entries).find(item => item.kind === kind && item.id === id);
+  if (!entry) return undefined;
+  return { kind, id, name: entry.name, date: entry.compactDate, poster: timelineArt[`${kind}:${id}`]?.poster ?? null,
+    backdrop: null, overview: "", genres: [], language: "", countries: [], rating: 0, votes: 0, popularity: 0 } satisfies Title;
 }
 
 export function editorialSearch(query: string) {

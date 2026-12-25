@@ -3,6 +3,7 @@ import Link from "next/link";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/space-grotesk";
 import "./globals.css";
+import "./experience.css";
 import { Brand, Chrome } from "@/components/chrome";
 import { RegisterWorker } from "@/components/pwa";
 import { siteOrigin } from "@/lib/supabase";

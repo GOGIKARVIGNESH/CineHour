@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const email = process.env.E2E_ACCOUNT_EMAIL;
 const password = process.env.E2E_ACCOUNT_PASSWORD;
 test.use({ trace: "off", screenshot: "off", video: "off" });
-test.skip(!email || !password, "Requires a verified disposable Supabase account and the hosted migration.");
+test.skip(!email || !password, "Requires a verified disposable Supabase account.");
 test.describe.configure({ mode: "serial" });
 
 test("account persistence, editing, rankings and collection visibility", async ({ page, browser }) => {
@@ -77,4 +77,41 @@ test("episode progress persists after refresh with live TMDB seasons", async ({ 
   await expect(action).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(action).toHaveAttribute("aria-pressed", "true");
+});
+
+test("two independent signed-in sessions see the same watchlist changes", async ({ browser, baseURL }) => {
+  const firstContext = await browser.newContext({ baseURL });
+  const secondContext = await browser.newContext({ baseURL });
+  const titlePath = "/movie/438631#title-actions";
+  const login = async (context: typeof firstContext) => {
+    const page = await context.newPage();
+    await page.goto(`/login?next=${encodeURIComponent(titlePath)}`);
+    await page.getByLabel("Email address").fill(email!);
+    await page.getByLabel("Password", { exact: true }).fill(password!);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/movie\/438631/);
+    return page;
+  };
+  try {
+    const [first, second] = await Promise.all([login(firstContext), login(secondContext)]);
+    const ownButton = first.getByRole("button", { name: "Watchlist", exact: true });
+    const otherButton = second.getByRole("button", { name: "Watchlist", exact: true });
+    const before = await ownButton.getAttribute("aria-pressed");
+    const target = before === "true" ? "false" : "true";
+    try {
+      await ownButton.click();
+      await expect(first.getByText(target === "true" ? "Saved to watchlist." : "Removed from watchlist.", { exact: true })).toBeVisible();
+      await second.reload();
+      await expect(otherButton).toHaveAttribute("aria-pressed", target);
+    } finally {
+      await first.reload();
+      if ((await ownButton.getAttribute("aria-pressed")) !== before) {
+        await ownButton.click();
+        await expect(first.getByText(before === "true" ? "Saved to watchlist." : "Removed from watchlist.", { exact: true })).toBeVisible();
+      }
+      await expect(ownButton).toHaveAttribute("aria-pressed", before ?? "false");
+    }
+  } finally {
+    await Promise.all([firstContext.close(), secondContext.close()]);
+  }
 });

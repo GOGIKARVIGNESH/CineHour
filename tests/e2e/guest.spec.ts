@@ -4,7 +4,7 @@ test("homepage navigation, feature controls and local watchlist", async ({ page,
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /dune.*part two/is })).toBeVisible();
   await page.getByRole("button", { name: "Next featured title" }).click();
-  await expect(page.getByRole("heading", { name: "Interstellar", exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Interstellar", exact: true, level: 2 })).toBeVisible();
   await page.getByRole("button", { name: "Previous featured title" }).click();
   await page.getByRole("link", { name: "Explore title" }).click();
   await expect(page.getByRole("heading", { name: "Dune: Part Two" })).toBeVisible();
@@ -17,6 +17,8 @@ test("homepage navigation, feature controls and local watchlist", async ({ page,
   await expect(secondPage.getByRole("link", { name: "Dune: Part Two" })).toBeVisible();
   await secondPage.getByRole("button", { name: "Remove" }).click();
   await expect(secondPage.getByText("Save a film or series", { exact: false })).toBeVisible();
+  await secondPage.getByRole("button", { name: "Undo" }).click();
+  await expect(secondPage.getByRole("link", { name: "Dune: Part Two" })).toBeVisible();
 });
 
 test("global search suggestions, keyboard choice and results", async ({ page }) => {
@@ -64,7 +66,7 @@ test("themes, mobile navigation and responsive layouts", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  for (const width of [360, 390, 430, 768, 1024, 1440, 1920]) {
+  for (const width of [360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 920 });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -73,6 +75,14 @@ test("themes, mobile navigation and responsive layouts", async ({ page }) => {
   await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("link", { name: "Discover" }).click();
   await expect(page.getByRole("heading", { name: /Tonight, I’m in the mood/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const filter = page.getByRole("button", { name: "Filters and sorting" });
+  await filter.click();
+  const dialog = page.getByRole("dialog", { name: "Filters and sorting" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Original language").selectOption("te");
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(filter).toBeFocused();
 });
 
 test("franchise chronology, group filters and missing-page states", async ({ page }) => {
@@ -83,6 +93,12 @@ test("franchise chronology, group filters and missing-page states", async ({ pag
   await expect(page.locator(".timeline li").first()).toContainText("The Phantom Menace");
   await page.getByRole("link", { name: "Essentials" }).click();
   await expect(page.locator(".timeline li")).toHaveCount(9);
+  await page.getByRole("link", { name: "Optional", exact: true }).click();
+  await expect(page.locator(".timeline")).toContainText("Andor");
+  await page.getByRole("link", { name: /Andor/ }).click();
+  await expect(page.getByRole("heading", { name: /Andor/, level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Back to watch order" }).click();
+  await expect(page).toHaveURL(/scope=optional#entry-tv-83867/);
   await page.goto("/watch-together?run=1&kind1=movie&kind2=tv");
   await expect(page.getByRole("heading", { name: "The group’s filters conflict" })).toBeVisible();
   await page.goto("/search?q=ZZZ-cinehour-no-matches-XYZ");
@@ -90,6 +106,15 @@ test("franchise chronology, group filters and missing-page states", async ({ pag
   const invalid = await page.goto("/movie/not-a-title");
   expect(invalid?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "This page isn’t in the programme." })).toBeVisible();
+});
+
+test("poster navigation restores browse filters and the selected result", async ({ page }) => {
+  await page.goto("/world?language=ta");
+  await page.getByRole("link", { name: "Kaithi", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Kaithi", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Back to results" }).click();
+  await expect(page).toHaveURL(/\/world\?language=ta#pick-movie-587030/);
+  await expect(page.locator("#pick-movie-587030")).toBeVisible();
 });
 
 test("private routes preserve their return destination and public routes use safe headers", async ({ page, request }) => {

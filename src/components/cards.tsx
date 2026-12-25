@@ -4,10 +4,13 @@ import { Art } from "./art";
 import { genres, languageName, titlePath, yearOf, type Title } from "@/lib/catalogue";
 import { queryString, type Filters } from "@/lib/recommend";
 
-export function Card({ title, reasons }: { title: Title; reasons?: string[] }) {
-  const meta = [yearOf(title.date), title.kind === "tv" ? "Series" : genres[title.genres[0]] || "Movie", title.language ? languageName(title.language) : ""].filter(Boolean);
-  return <article className="title-card">
-    <Link href={titlePath(title.kind, title.id)} className="poster-link">
+export function Card({ title, reasons, browsePath }: { title: Title; reasons?: string[]; browsePath?: string }) {
+  const meta = [yearOf(title.date), title.kind === "tv" ? "Series" : genres[title.genres[0]] || "Movie", title.runtime ? `${title.runtime} min` : "", title.language ? languageName(title.language) : ""].filter(Boolean);
+  const anchor = browsePath ? `pick-${title.kind}-${title.id}` : undefined;
+  const path = titlePath(title.kind, title.id);
+  const href = browsePath ? `${path}?${new URLSearchParams({ from: `${browsePath}#${anchor}` })}` : path;
+  return <article className="title-card" id={anchor}>
+    <Link href={href} className="poster-link">
       <Art className="poster" alt="" path={title.poster} />
       {title.votes > 0 && <span className="rating" aria-label={`TMDB rating ${title.rating.toFixed(1)} out of 10`}><Star size={12} fill="currentColor" />{title.rating.toFixed(1)}</span>}
       <h3>{title.name}</h3>

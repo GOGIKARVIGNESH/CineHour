@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, Compass, Film, House, Moon, Search, Sun, UserRound, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { Art } from "./art";
 
 export function Mark() {
-  return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="3.5" y="5" width="25" height="22" rx="5" stroke="currentColor" strokeWidth="1.7"/><path d="m13 11 9 5-9 5v-10Z" fill="currentColor"/><path d="M7 10h2m-2 6h2m-2 6h2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg></span>;
+  return <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M24 9h-8a7 7 0 0 0 0 14h8M22 9v14m-5-7h11" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round"/></svg></span>;
 }
 
 export function Brand() {
@@ -15,9 +16,20 @@ export function Brand() {
 
 const navigation = [
   ["Home", "/", House], ["Discover", "/discover", Compass], ["Movies", "/movies", Film],
-  ["Series", "/series", Film], ["Universes", "/universes", Compass], ["Library", "/library", Bookmark],
+  ["Series", "/series", Film], ["Universes", "/universes", Compass], ["Library", "/library", Bookmark], ["Explore", "/explore", Compass],
 ] as const;
 const mobileNavigation = [navigation[0], navigation[1], ["Explore", "/explore", Film], navigation[5], ["Profile", "/profile", UserRound]] as const;
+
+function activeNav(href: string, path: string, mobile = false) {
+  if (path === href || (href !== "/" && path.startsWith(href + "/"))) return true;
+  if (href === "/movies" && path.startsWith("/movie/")) return true;
+  if (href === "/profile" && ["/settings", "/notifications", "/login", "/register"].includes(path)) return true;
+  if (href === "/library" && path.startsWith("/collections/")) return true;
+  if (href !== "/explore") return false;
+  const root = "/" + path.split("/")[1];
+  const secondary = ["/world", "/people", "/person", "/time-machine", "/hidden-gems", "/upcoming", "/watch-together"];
+  return secondary.includes(root) || (mobile && ["/movies", "/movie", "/series", "/universes"].includes(root));
+}
 
 const themeSnapshot = () => document.documentElement.dataset.theme === "light";
 const subscribeTheme = (callback: () => void) => {
@@ -42,8 +54,8 @@ export function ThemeControl() {
   </button>;
 }
 
-type Suggestion = { label: string; description: string; href: string };
-export function SearchBox({ full = false, initial = "" }: { full?: boolean; initial?: string }) {
+type Suggestion = { label: string; description: string; href: string; image?: string | null };
+export function SearchBox({ full = false, initial = "", type }: { full?: boolean; initial?: string; type?: "movie" | "tv" }) {
   const [value, setValue] = useState(initial);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -56,12 +68,16 @@ export function SearchBox({ full = false, initial = "" }: { full?: boolean; init
     const abort = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/suggestions?q=${encodeURIComponent(value.trim())}`, { signal: abort.signal });
-        if (response.ok) setSuggestions((await response.json()).items);
+        const params = new URLSearchParams({ q: value.trim(), ...(type && { type }) });
+        const response = await fetch(`/api/suggestions?${params}`, { signal: abort.signal });
+        if (response.ok) {
+          const data = await response.json();
+          if (!abort.signal.aborted) setSuggestions(data.items);
+        }
       } catch { /* The full search remains available. */ }
     }, 280);
     return () => { window.clearTimeout(timer); abort.abort(); };
-  }, [value, open]);
+  }, [value, open, type]);
   const visible = open && value.trim().length >= 2 && suggestions.length > 0;
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") { setOpen(false); return; }
@@ -82,6 +98,7 @@ export function SearchBox({ full = false, initial = "" }: { full?: boolean; init
   }}>
     <form className="search-box" action="/search" onSubmit={() => setOpen(false)}>
       <Search size={17} aria-hidden="true" />
+      {type && <input type="hidden" name="type" value={type}/>}
       <input name="q" value={value} onChange={event => {
         setValue(event.target.value); setSuggestions([]); setActive(-1); setOpen(true);
       }} onFocus={() => setOpen(true)} onKeyDown={keyDown} role="combobox" aria-expanded={visible} aria-autocomplete="list"
@@ -92,7 +109,7 @@ export function SearchBox({ full = false, initial = "" }: { full?: boolean; init
     </form>
     {visible && <ul className="suggestions" id={id} role="listbox" aria-label="Search suggestions">{suggestions.map((item, index) =>
       <li key={item.href} id={`${id}-${index}`} role="option" aria-selected={active === index}>
-        <Link href={item.href} onClick={() => setOpen(false)} tabIndex={-1}><strong>{item.label}</strong><small>{item.description}</small></Link>
+        <Link href={item.href} onClick={() => setOpen(false)} tabIndex={-1}><Art path={item.image} alt="" sizes="29px"/><span><strong>{item.label}</strong><small>{item.description}</small></span></Link>
       </li>)}</ul>}
   </div>;
 }
@@ -105,7 +122,7 @@ export function Chrome() {
       <div className="shell header-inner">
         <Brand />
         <nav className="desktop-nav" aria-label="Main navigation">{navigation.map(([label, href]) =>
-          <Link key={href} href={href} aria-current={path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined}>{label}</Link>)}</nav>
+          <Link key={href} href={href} aria-current={activeNav(href, path) ? "page" : undefined}>{label}</Link>)}</nav>
         <div className="header-actions">
           <div className="header-search"><SearchBox /></div>
           <Link href="/search" className="icon-btn mobile-search" aria-label="Search"><Search size={20}/></Link>
@@ -115,7 +132,7 @@ export function Chrome() {
       </div>
     </header>
     <nav className="mobile-nav" aria-label="Mobile navigation">
-      {mobileNavigation.map(([label, href, Icon]) => <Link key={href} href={href} aria-current={path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined}><Icon size={20}/><span>{label}</span></Link>)}
+      {mobileNavigation.map(([label, href, Icon]) => <Link key={href} href={href} aria-current={activeNav(href, path, true) ? "page" : undefined}><Icon size={20}/><span>{label}</span></Link>)}
     </nav>
   </>;
 }
