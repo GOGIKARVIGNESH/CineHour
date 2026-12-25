@@ -1,0 +1,13 @@
+.env*
+!.env.example
+node_modules/
+.next/
+out/
+.vercel/
+.npm-cache/
+.playwright/
+artifacts/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
